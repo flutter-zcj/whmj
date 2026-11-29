@@ -13,6 +13,7 @@
 </template>
 <script>
   import axios from 'axios'
+  import i18nEn from '@/utils/i18n-en.js'
   // #ifdef H5
   import { setupLandscape } from '@/utils/orientation.js'
   // #endif
@@ -54,6 +55,7 @@ function injectMahjongFont()
     {
       uni.vm = this;
       injectMahjongFont();
+      i18nEn.install();
       // #ifdef H5
       setupLandscape();
       // #endif
