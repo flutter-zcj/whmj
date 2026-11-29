@@ -26,32 +26,6 @@
 
 入口页还加了横屏声明 `<meta name="screen-orientation" content="landscape">`。
 
-## TapTap 登录与防沉迷（已接入）
-
-按平台「联网游戏必须实名、不得以游客模式向未实名用户提供服务」的要求，包内已接入 TapTap 登录：
-
-- **小游戏环境自动识别**：`utils/taptap.js` 检测全局 `tap` 对象；在 TapTap 内运行时，登录页只显示「TapTap 一键登录」并自动拉起授权，**游客试玩与账密入口全部隐藏**；普通浏览器不受影响，仍是原来的游客/账密登录。
-- **登录链路**：小游戏内 `tap.login()` 拿一次性 `code` → POST `/whmj-api/taptap/login` → 服务端调用 TapTap `code2Session` 换 `openid` → 映射成固定账号并签发与账密登录相同的令牌。麻将、掼蛋的积分与战绩沿用同一套账号。
-- **会话密钥不下发**：`session_key` 只在服务端校验，绝不返回客户端。
-- **防沉迷**：默认放行（TapTap 账号体系本身已实名）；需要演示未成年人时段限制时，服务端设 `TAPTAP_FORCE_MINOR=1`，仅在周五、周六、周日 20:00–21:00 放行，其余时段拒绝登录并提示。
-
-### 服务端凭证配置
-
-拿到 TapTap 后台的 MiniApp ID 与小游戏密钥后，在启动麻将服务前设置环境变量：
-
-```bash
-export TAPTAP_APPID=你的MiniAppID
-export TAPTAP_SECRET=你的小游戏密钥
-# 需要演示未成年拦截时再加：
-export TAPTAP_FORCE_MINOR=1
-```
-
-- 未设置 `TAPTAP_APPID` / `TAPTAP_SECRET` 时，`code` 会直接当作 openid 使用，**仅供本地联调**，正式环境必须配置；
-- `code2Session` 走国内域名 `https://cloud-miniapp.tapapis.cn/auth/v1/jscode2session`，海外版需在 `server/internal/server/taptap.go` 换成 `.com` 域名；
-- 服务端防火墙需允许访问该域名。
-
-相关单测：`server/internal/server/taptap_test.go`（openid 稳定映射、成年默认放行、未成年时段拦截、本地降级）。
-
 ## 重新打包
 
 ```bash
@@ -69,11 +43,11 @@ python3 tools/pack_taptap.py --backend https://你的网关域名
 
 ## 本地验证结果
 
-用浏览器注入模拟 `window.tap` 对象（等价于真机 TapTap 运行时）实测：
+把包放到本地网关子目录访问（`http://127.0.0.1:3000/whmj/taptap/`），实测：
 
-- TapTap 环境：登录页自动拉起授权并落地「TapTap玩家」账号，游客入口与账密表单均不显示，进大厅后掼蛋建房 `504614` 正常，`pageerror: 0`；
-- 普通浏览器：游客试玩与账密登录保持原样，不受影响；
-- 服务端 `/whmj-api/taptap/login` 实测：同一 code 重登返回同一账号（id 稳定）、缺 code 返回 400、成年默认放行；`go test ./...` 全通过。
+- 入口路由 `/#/` 正常，资源请求 0 失败；
+- 游客试玩 → 大厅 → 掼蛋 → 建房 `242691` → 加 3 电脑 → 开局 21 张手牌；
+- `pageerror: 0`。
 
 ## 你需要本人完成的步骤
 
@@ -93,5 +67,4 @@ python3 tools/pack_taptap.py --backend https://你的网关域名
 |---|---|---|
 | 棋牌品类 | 平台明确不收录 | 提审大概率被拒，这是最大障碍 |
 | 素材版权 | 牌面/音效来自应用宝原版和 guandan-uni | 规范要求原创或授权证明，被投诉会下架 |
-| TapTap 开发者后台凭证 | 代码已就绪，但需你在后台创建小游戏拿到 MiniApp ID / 密钥并配 `TAPTAP_APPID` / `TAPTAP_SECRET` | 未配置时 code 直接当 openid，仅限本地联调，真机登录需在后台绑定同一应用 |
-| 防沉迷审核录屏 | `TAPTAP_FORCE_MINOR=1` 可演示时段拦截；实名校验本身由 TapTap 账号体系承担 | 提审前需按 `checklist.md` 用真机录制实名与防沉迷全流程 |
+| TapTap SDK 接入 | 未接入 TapTap 登录与防沉迷 | 审核要求「确保上传包体内已正确接入 TapTap 登录」，且联网游戏必须实名 |

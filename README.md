@@ -174,10 +174,8 @@ python3 tools/pack_taptap.py --backend https://你的HTTPS网关域名
 
 联机地址通过 `window.__BACKEND_ORIGIN__` 或 `?backend=` 指定，网关需开放 `/whmj-api`、`/whmj-ws/`、`/gd-ws/` 且允许 TapTap 域名跨域。
 
-包内已接入 TapTap 登录：`tap.login()` 拿 code → `POST /whmj-api/taptap/login` → 服务端 `code2Session` 换 openid 映射账号并签发令牌；小游戏环境自动登录且隐藏游客/账密入口，普通浏览器不受影响。服务端配 `TAPTAP_APPID`/`TAPTAP_SECRET` 后才可在真机使用（未配时 code 直接当 openid，仅限本地联调）；`TAPTAP_FORCE_MINOR=1` 可演示未成年人时段限制。详见 `docs/taptap/README.md`。
-
 > 上架说明、隐私政策/防沉迷模板、资质与物料清单见 `docs/taptap/`。
-> **注意**：TapTap 审核规范明确不收录棋牌类游戏，麻将/掼蛋提审大概率被拒；技术包只解决「能跑」和「材料齐」，不改变品类红线。
+> **注意**：TapTap 审核规范明确不收录棋牌类游戏，麻将/掼蛋提审大概率被拒；技术包只解决「能跑」和「材料齐」，不改变品类红线。游客试玩模式也需改为 TapTap 登录 + 实名后才进入。
 
 
 ## 6. 验收记录
