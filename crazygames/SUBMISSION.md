@@ -63,7 +63,7 @@ Clear all tiles to finish the level. Use Hint, Undo and Shuffle if you get stuck
 | Ad calls cannot freeze the game | Yes — 6 s timeout fallback |
 | Respects platform `muteAudio` setting | Yes, incl. `addSettingsChangeListener` |
 | Plays with an adblocker installed | Yes — no feature is gated on ads |
-| Data module (progress save) | Not used — nothing to sync; nothing to enable |
+| Data module (progress save) | Not used — no progress to sync; nothing to toggle |
 
 Basic Launch notes: ads are requested only after a layout is finished, and the
 game advances normally when the request is rejected (which is the case during
@@ -78,7 +78,7 @@ Basic Launch, where ads are disabled).
 ## Upload steps
 
 1. Developer portal → **Submit game** → HTML5.
-2. Upload `index.html` (a zip with the single file at the root also works).
+2. Upload `index.html` (zip with the single file at the root also works).
 3. Fill the metadata above; pick Puzzle / Board / Mahjong.
 4. Set landscape as the preferred orientation, portrait also supported.
 5. Submit for **Basic Launch** (7–21 days, ads disabled, then Full Launch if metrics hold).
