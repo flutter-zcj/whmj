@@ -89,6 +89,14 @@
           "bounce": "none"
         }
       }
+    },
+    {
+      "name": "whmjEliminate",
+      "path": "pages/whmj/eliminate",
+      "style": {
+        "navigationBarTitleText": "麻将消消乐",
+        "navigationStyle": "custom"
+      }
     }
   ],
   "globalStyle": {
