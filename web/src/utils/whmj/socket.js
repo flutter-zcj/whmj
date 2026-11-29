@@ -6,7 +6,6 @@
 import './protocol.js'
 import './pomelo.js'
 import { relogin, getToken } from './http.js'
-import { wsAddress } from '../backend.js'
 
 /** 连接超时时间，单位毫秒 */
 const CONNECT_TIMEOUT = 10000
@@ -30,7 +29,15 @@ const WS_PREFIX = '/whmj-ws/'
  */
 function resolveURL()
 {
-  return wsAddress(WS_PREFIX)
+  /* 小程序与 App 端没有 window.location，退回本地调试地址 */
+  if (typeof window === 'undefined' || !window.location || !window.location.host)
+  {
+    return 'ws://127.0.0.1:9102/'
+  }
+
+  const scheme = window.location.protocol === 'https:' ? 'wss:' : 'ws:'
+
+  return `${scheme}//${window.location.host}${WS_PREFIX}`
 }
 
 /** 长连接管理类 */
