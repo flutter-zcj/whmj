@@ -1,0 +1,210 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+<title>麻将消消乐</title>
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  html,body{margin:0;padding:0;height:100%;}
+  body{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;background:radial-gradient(circle at 50% 0%,#1f7a52 0%,#14523a 55%,#0e3b29 100%);color:#fff;display:flex;flex-direction:column;min-height:100vh;user-select:none;}
+  .topbar{display:flex;justify-content:space-around;padding:14px 12px 4px;font-size:14px;color:#dff3e6;}
+  .hl{color:#ffe08a;font-weight:600;}
+  .board{flex:1;display:flex;flex-wrap:wrap;justify-content:center;align-content:flex-start;padding:10px 6px;overflow:auto;}
+  .cell{width:56px;height:68px;margin:4px;display:flex;align-items:center;justify-content:center;}
+  .tile{width:54px;height:66px;border-radius:6px;background:#fffdf4;box-shadow:0 3px 0 rgba(0,0,0,.28),inset 0 -4px 0 #e7dfc5;display:flex;flex-direction:column;align-items:center;justify-content:center;transition:transform .08s,opacity .15s;cursor:pointer;}
+  .tile:active{transform:translateY(2px);}
+  .tile.used{opacity:.22;pointer-events:none;}
+  .tile.empty{background:transparent;box-shadow:none;pointer-events:none;}
+  .num{font-size:20px;line-height:1.1;font-weight:700;}
+  .suit{font-size:13px;line-height:1.1;}
+  .s-wan .num,.s-wan .suit{color:#b93a2b;}
+  .s-tiao .num,.s-tiao .suit{color:#1e7a46;}
+  .s-tong .num,.s-tong .suit{color:#1f5b8e;}
+  .tray{display:flex;justify-content:center;padding:6px 4px;}
+  .slot{width:52px;height:64px;margin:0 4px;border-radius:6px;border:1.5px dashed rgba(255,255,255,.4);display:flex;flex-direction:column;align-items:center;justify-content:center;}
+  .slot.fill{background:#fffdf4;border:0;box-shadow:0 3px 0 rgba(0,0,0,.28);}
+  .num2{font-size:18px;line-height:1.1;font-weight:700;}
+  .suit2{font-size:12px;line-height:1.1;}
+  .tools{display:flex;justify-content:center;padding:8px 0 4px;}
+  .btn{margin:0 6px;padding:8px 18px;border-radius:20px;font-size:13px;color:#fff;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.32);cursor:pointer;}
+  .btn.off{opacity:.4;pointer-events:none;}
+  .tip{text-align:center;color:rgba(255,255,255,.55);font-size:12px;padding:2px 12px 14px;}
+  .mask{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;align-items:center;justify-content:center;padding:24px;}
+  .mask.show{display:flex;}
+  .panel{width:100%;max-width:320px;background:#fff;border-radius:14px;padding:24px 20px 20px;text-align:center;color:#333;}
+  .panel-title{font-size:22px;font-weight:700;color:#14523a;}
+  .panel-sub{font-size:13px;color:#777;margin-top:8px;}
+  .panel-score{font-size:14px;color:#b93a2b;margin-top:12px;}
+  .panel-btns{display:flex;justify-content:center;margin-top:18px;}
+  .pbtn{margin:0 5px;padding:9px 20px;border-radius:20px;background:#1aa86c;color:#fff;font-size:14px;cursor:pointer;}
+  .pbtn.ghost{background:#eee;color:#444;}
+</style>
+</head>
+<body>
+  <div class="topbar">
+    <div>第 <span class="hl" id="lv">1</span> 关</div>
+    <div>剩余 <span class="hl" id="rm">0</span> 张</div>
+    <div>得分 <span class="hl" id="sc">0</span></div>
+  </div>
+
+  <div class="board" id="board"></div>
+  <div class="tray" id="tray"></div>
+
+  <div class="tools">
+    <div class="btn" id="btnUndo">撤回 1</div>
+    <div class="btn" id="btnShuffle">洗牌 1</div>
+    <div class="btn" id="btnRestart">重开</div>
+  </div>
+  <div class="tip">点牌入槽，三张同面自动消除；槽满 7 格即失败</div>
+
+  <div class="mask" id="mask">
+    <div class="panel">
+      <div class="panel-title" id="pTitle">本关通过</div>
+      <div class="panel-sub" id="pSub"></div>
+      <div class="panel-score" id="pScore"></div>
+      <div class="panel-btns">
+        <div class="pbtn ghost" id="pRestart">重开本关</div>
+        <div class="pbtn" id="pNext">下一关</div>
+      </div>
+    </div>
+  </div>
+
+<script>
+//<![CDATA[
+(function(){
+  var NUMS = ['一','二','三','四','五','六','七','八','九'];
+  var SUITS = [{key:'wan',text:'万'},{key:'tiao',text:'条'},{key:'tong',text:'筒'}];
+  var TRAY_SIZE = 7;
+  var state = { level:1, score:0, tiles:[], tray:[], undoStack:[], undoLeft:1, shuffleLeft:1, phase:'playing' };
+
+  function randInt(n){ return Math.floor(Math.random()*n); }
+  function shuffle(a){ for(var i=a.length-1;i>0;i--){ var j=randInt(i+1); var t=a[i]; a[i]=a[j]; a[j]=t; } return a; }
+  function triplesFor(level){ return Math.min(12, 6 + (level-1)*2); }
+  function sameFace(a,b){ return a.tsi===b.tsi && a.tni===b.tni; }
+
+  function startLevel(level){
+    state.level = level;
+    var count = triplesFor(level);
+    var pool = [];
+    for(var si=0; si<SUITS.length; si++){ for(var ni=0; ni<NUMS.length; ni++) pool.push({si:si, ni:ni}); }
+    var chosen = shuffle(pool.slice()).slice(0, count);
+    var faces = [];
+    chosen.forEach(function(f){ faces.push({si:f.si,ni:f.ni},{si:f.si,ni:f.ni},{si:f.si,ni:f.ni}); });
+    shuffle(faces);
+    state.tiles = faces.map(function(f,i){ return { id:i, suit:SUITS[f.si].key, suitText:SUITS[f.si].text, num:NUMS[f.ni], tsi:f.si, tni:f.ni, cleared:false, inTray:false }; });
+    state.tray = []; state.undoStack = [];
+    state.undoLeft = 1; state.shuffleLeft = 1; state.phase = 'playing';
+    render();
+  }
+
+  function remainCount(){ return state.tiles.filter(function(t){ return !t.cleared && !t.inTray; }).length; }
+
+  function pick(id){
+    if(state.phase !== 'playing') return;
+    var tile = null;
+    for(var i=0;i<state.tiles.length;i++){ if(state.tiles[i].id===id){ tile=state.tiles[i]; break; } }
+    if(!tile || tile.cleared || tile.inTray) return;
+    var idx = state.tray.length;
+    for(var k=state.tray.length-1;k>=0;k--){ if(sameFace(state.tray[k], tile)){ idx = k+1; break; } }
+    tile.inTray = true;
+    state.tray.splice(idx, 0, tile);
+    state.undoStack.push({id: tile.id});
+    var same = state.tray.filter(function(x){ return sameFace(x, tile); });
+    var clearedNow = 0;
+    if(same.length >= 3){
+      var ids = same.slice(0,3).map(function(x){ return x.id; });
+      ids.forEach(function(id){ state.tiles.forEach(function(t){ if(t.id===id){ t.cleared=true; t.inTray=false; } }); });
+      state.tray = state.tray.filter(function(x){ return ids.indexOf(x.id) === -1; });
+      state.score += 30;
+      state.undoStack = [];
+      clearedNow = 3;
+    }
+    if(remainCount() === 0 && state.tray.length === 0){ state.score += 100; state.phase = 'win'; render(); showOverlay(); return; }
+    if(clearedNow === 0 && state.tray.length >= TRAY_SIZE){ state.phase = 'lose'; render(); showOverlay(); return; }
+    render();
+  }
+
+  function undo(){
+    if(state.undoLeft <= 0) return;
+    var last = state.undoStack.pop();
+    if(!last) return;
+    var tile = null;
+    state.tiles.forEach(function(t){ if(t.id===last.id) tile = t; });
+    if(!tile || tile.cleared) return;
+    state.tray = state.tray.filter(function(x){ return x.id !== last.id; });
+    tile.inTray = false;
+    state.undoLeft--;
+    if(state.phase === 'lose'){ state.phase = 'playing'; hideOverlay(); }
+    render();
+  }
+
+  function shuffleBoard(){
+    if(state.phase !== 'playing' || state.shuffleLeft <= 0) return;
+    var rest = state.tiles.filter(function(t){ return !t.cleared && !t.inTray; });
+    if(!rest.length) return;
+    var faces = rest.map(function(t){ return {tsi:t.tsi,tni:t.tni,suit:t.suit,suitText:t.suitText,num:t.num}; });
+    shuffle(faces);
+    rest.forEach(function(t,i){ var f=faces[i]; t.tsi=f.tsi; t.tni=f.tni; t.suit=f.suit; t.suitText=f.suitText; t.num=f.num; });
+    state.undoStack = [];
+    state.shuffleLeft--;
+    render();
+  }
+
+  var elBoard = document.getElementById('board');
+  var elTray = document.getElementById('tray');
+
+  function render(){
+    document.getElementById('lv').textContent = state.level;
+    document.getElementById('rm').textContent = remainCount();
+    document.getElementById('sc').textContent = state.score;
+    document.getElementById('btnUndo').textContent = '撤回 ' + state.undoLeft;
+    document.getElementById('btnShuffle').textContent = '洗牌 ' + state.shuffleLeft;
+    document.getElementById('btnUndo').className = 'btn' + (state.undoLeft<=0?' off':'');
+    document.getElementById('btnShuffle').className = 'btn' + (state.shuffleLeft<=0?' off':'');
+    var b = '';
+    state.tiles.forEach(function(t){
+      if(t.cleared){ b += '<div class="cell"><div class="tile empty"></div></div>'; return; }
+      b += '<div class="cell"><div class="tile s-'+t.suit+(t.inTray?' used':'')+'" data-id="'+t.id+'"><span class="num">'+t.num+'</span><span class="suit">'+t.suitText+'</span></div></div>';
+    });
+    elBoard.innerHTML = b;
+    var tr = '';
+    for(var i=0;i<TRAY_SIZE;i++){
+      var s = state.tray[i];
+      tr += s ? '<div class="slot fill s-'+s.suit+'"><span class="num2">'+s.num+'</span><span class="suit2">'+s.suitText+'</span></div>' : '<div class="slot"></div>';
+    }
+    elTray.innerHTML = tr;
+  }
+
+  function showOverlay(){
+    var mask = document.getElementById('mask');
+    document.getElementById('pTitle').textContent = state.phase==='win' ? '本关通过' : '槽位已满';
+    document.getElementById('pSub').textContent = state.phase==='win' ? '剩余 0 张，得分 +100' : '撤回或重开再试一次';
+    document.getElementById('pScore').textContent = '当前得分 ' + state.score;
+    document.getElementById('pNext').textContent = state.phase==='win' ? '下一关' : '用撤回';
+    mask.classList.add('show');
+  }
+  function hideOverlay(){ document.getElementById('mask').classList.remove('show'); }
+
+  elBoard.addEventListener('click', function(e){
+    var node = e.target.closest('.tile[data-id]');
+    if(!node) return;
+    pick(parseInt(node.getAttribute('data-id'), 10));
+  });
+
+  document.getElementById('btnUndo').addEventListener('click', undo);
+  document.getElementById('btnShuffle').addEventListener('click', shuffleBoard);
+  document.getElementById('btnRestart').addEventListener('click', function(){ startLevel(state.level); hideOverlay(); });
+  document.getElementById('pRestart').addEventListener('click', function(){ startLevel(state.level); hideOverlay(); });
+  document.getElementById('pNext').addEventListener('click', function(){
+    if(state.phase==='win'){ hideOverlay(); startLevel(state.level+1); }
+    else { hideOverlay(); undo(); }
+  });
+
+  startLevel(1);
+})();
+//]]>
+</script>
+</body>
+</html>
