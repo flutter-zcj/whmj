@@ -30,7 +30,11 @@ PLACEHOLDER = 'https://YOUR-GATEWAY.example.com'
 
 
 def build_relative():
-    """临时改成相对路径构建，结束后无论成功失败都恢复 manifest"""
+    """临时改成相对路径构建，结束后无论成功失败都恢复 manifest。
+
+    构建产物会先备份原 dist，构建完把相对路径版本单独拷到 PKG_DIR，
+    再把原 dist 还原，避免污染线上部署用的产物（线上必须是 /whmj/ 绝对路径）。
+    """
     with open(MANIFEST, 'r', encoding='utf-8') as fh:
         original = fh.read()
     # manifest.json 带注释，不能按 JSON 解析，只替换目标字符串
@@ -38,17 +42,42 @@ def build_relative():
     patched = re.sub(r'("base"\s*:\s*)"/whmj/"', r'\1"./"', patched, count=1)
     if patched == original:
         raise SystemExit('未找到 publicPath / router.base 配置，请检查 manifest.json')
+
+    backup = DIST + '_normal_backup'
+    had_dist = os.path.isdir(DIST)
+    if had_dist:
+        if os.path.isdir(backup):
+            shutil.rmtree(backup)
+        shutil.move(DIST, backup)
+
+    built = False
     try:
         with open(MANIFEST, 'w', encoding='utf-8') as fh:
             fh.write(patched)
         print('临时构建配置：publicPath=./, router.base=./', flush=True)
         result = subprocess.run(['npm', 'run', 'build:h5'], cwd=WEB, shell=False)
         if result.returncode != 0:
-            raise SystemExit('构建失败，manifest 已恢复')
+            raise SystemExit('构建失败，manifest 与 dist 将恢复')
+        if not os.path.isdir(DIST):
+            raise SystemExit('构建未产出 dist，manifest 与 dist 将恢复')
+        built = True
     finally:
         with open(MANIFEST, 'w', encoding='utf-8') as fh:
             fh.write(original)
         print('manifest 已恢复', flush=True)
+
+    if built:
+        # 先把相对路径产物留在 PKG_DIR，供 pack() 打包
+        if os.path.isdir(PKG_DIR):
+            shutil.rmtree(PKG_DIR)
+        shutil.copytree(DIST, PKG_DIR)
+
+    # 还原线上用的绝对路径产物
+    if os.path.isdir(DIST):
+        shutil.rmtree(DIST)
+    if had_dist:
+        shutil.move(backup, DIST)
+        print('原 dist（绝对路径产物）已还原', flush=True)
 
 
 def inject_backend(backend):
@@ -74,16 +103,8 @@ def inject_backend(backend):
 
 
 def pack(backend):
-    if os.path.isdir(OUT_DIR):
-        shutil.rmtree(OUT_DIR)
-    os.makedirs(PKG_DIR)
-    for name in os.listdir(DIST):
-        src = os.path.join(DIST, name)
-        dst = os.path.join(PKG_DIR, name)
-        if os.path.isdir(src):
-            shutil.copytree(src, dst)
-        else:
-            shutil.copy2(src, dst)
+    if not os.path.isdir(PKG_DIR):
+        raise SystemExit('未找到相对路径产物，请先执行 build_relative()')
 
     inject_backend(backend)
 

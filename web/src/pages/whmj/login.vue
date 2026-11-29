@@ -32,6 +32,10 @@ $danger: #FF7A6B;
 .guest__text { position: relative; padding: 18rpx 44rpx; font-size: 25rpx; font-weight: 600; color: $gold; letter-spacing: 2rpx; background: rgba(255, 255, 255, 0.08); border: 1rpx solid $gold-line; border-radius: 42rpx; }
 .tip { position: relative; display: flex; align-items: center; justify-content: center; width: 100%; margin-top: 16rpx; box-sizing: border-box; padding: 0 20rpx; }
 .tip__text { position: relative; font-size: 23rpx; color: $danger; text-align: center; }
+.gate { position: relative; display: flex; flex-direction: column; align-items: center; width: 100%; margin-top: 30rpx; box-sizing: border-box; z-index: 2; }
+.gate__btn { position: relative; display: flex; align-items: center; justify-content: center; width: 100%; height: 96rpx; font-size: 32rpx; font-weight: 700; color: #6B3A05; letter-spacing: 6rpx; background: linear-gradient(180deg, #FFF3CE 0%, #FFCE5C 46%, #F0A020 100%); border: 3rpx solid rgba(255, 255, 255, 0.9); border-radius: 48rpx; box-shadow: 0 8rpx 0 #B07E20, 0 16rpx 30rpx rgba(0, 0, 0, 0.5); }
+.gate__btn--wait { position: relative; display: flex; align-items: center; justify-content: center; width: 100%; height: 96rpx; font-size: 30rpx; font-weight: 600; color: rgba(255, 243, 214, 0.65); letter-spacing: 4rpx; background: rgba(255, 255, 255, 0.08); border: 1rpx solid $gold-line; border-radius: 48rpx; }
+.gate__tip { position: relative; margin-top: 22rpx; font-size: 23rpx; line-height: 36rpx; color: rgba(255, 243, 214, 0.6); text-align: center; }
 .footer { pointer-events: none; position: absolute; left: 0; bottom: 18rpx; display: flex; flex-direction: column; align-items: center; width: 100%; box-sizing: border-box; z-index: 2; }
 .footer__text { position: relative; font-size: 21rpx; color: rgba(255, 243, 214, 0.4); letter-spacing: 2rpx; }
 </style>
@@ -46,6 +50,14 @@ $danger: #FF7A6B;
     </view>
 
     <view class="form">
+      <view class="gate" v-if="isTapTap">
+        <view :class="loading ? 'gate__btn--wait' : 'gate__btn'" hover-class="gate__btn--wait" @click="doTapSignIn">
+          {{ loading ? '正在登录…' : 'TapTap 一键登录' }}
+        </view>
+        <text class="gate__tip">使用 TapTap 账号登录后即可开始游戏\n未成年玩家将按防沉迷规定限制游戏时段</text>
+      </view>
+
+      <block v-else>
       <view :class="focusKey === 'userName' ? 'field--focus' : 'field'">
         <text class="field__label">账号</text>
         <input
@@ -95,6 +107,11 @@ $danger: #FF7A6B;
       <view class="tip" v-if="tipText">
         <text class="tip__text">{{ tipText }}</text>
       </view>
+      </block>
+
+      <view class="tip" v-if="isTapTap && tipText">
+        <text class="tip__text">{{ tipText }}</text>
+      </view>
     </view>
 
     <view class="footer">
@@ -136,6 +153,7 @@ $danger: #FF7A6B;
 import { ASSET_BASE } from '@/utils/whmj/const.js'
 import { login, register } from '@/utils/whmj/api.js'
 import { getToken, getCredential, relogin } from '@/utils/whmj/http.js'
+import { isTapTapEnv, tapSignIn } from '@/utils/taptap.js'
 
 export default
 {
@@ -149,7 +167,8 @@ export default
       focusKey: '',
       visible: false,
       loading: false,
-      tipText: ''
+      tipText: '',
+      isTapTap: isTapTapEnv()
     }
   },
 
@@ -197,6 +216,13 @@ export default
       return
     }
 
+    /** TapTap 小游戏：平台账号已实名，自动静默登录，不展示游客与账密入口 */
+    if (this.isTapTap)
+    {
+      this.doTapSignIn()
+      return
+    }
+
     /** 有历史账号就直接自动重登一遍，玩家不用重新输密码 */
     if (credential)
     {
@@ -232,6 +258,39 @@ export default
       catch (err)
       {
         this.tipText = '自动登录失败，请确认密码后重试'
+      }
+      finally
+      {
+        this.loading = false
+      }
+    },
+
+    /** TapTap 一键登录：拉起平台授权，服务端换 openid 后进入游戏 */
+    async doTapSignIn()
+    {
+      if (this.loading)
+      {
+        return
+      }
+
+      this.loading = true
+      this.tipText = ''
+
+      try
+      {
+        const result = await tapSignIn()
+
+        if (result.compliance && result.compliance.restricted)
+        {
+          this.tipText = result.compliance.reason || '当前时段不允许游戏'
+          return
+        }
+
+        uni.reLaunch({ url: '/pages/whmj/index' })
+      }
+      catch (err)
+      {
+        this.tipText = err.message || 'TapTap 登录失败，请重试'
       }
       finally
       {

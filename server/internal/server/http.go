@@ -49,6 +49,7 @@ func (h *HTTP) Init() {
 	mux.HandleFunc("/profile", h.wrap(h.profile))
 	mux.HandleFunc("/records", h.wrap(h.records))
 	mux.HandleFunc("/room/exists", h.wrap(h.roomExists))
+	mux.HandleFunc("/taptap/login", h.wrap(h.taptapLogin))
 
 	h.srv = &http.Server{
 		Addr:              h.addr,
