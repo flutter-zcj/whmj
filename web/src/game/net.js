@@ -9,6 +9,8 @@
  * 其它能力：心跳保活、断线自动重连（指数退避）、稳定 uid（战绩/重连）
  * =========================================================== */
 
+import { wsAddress } from '../utils/backend.js';
+
 const RECONNECT_MAX = 5;
 
 /* 客户端 → 服务端 消息号 */
@@ -59,10 +61,14 @@ function buildUrl() {
 /** 联机地址：同域走网关 /gd-ws/，本地开发直连 9120 */
 export function gdWsUrl() {
   if (typeof location === 'undefined') return 'ws://127.0.0.1:9120/';
+  // 显式配置后端优先（TapTap 等第三方托管场景）
+  if (typeof window !== 'undefined' && window.__BACKEND_ORIGIN__) return wsAddress('/gd-ws/');
   const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
   const isLocal = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
   // 3000 端口是本地网关，其余本地端口视为直接调服务端
   if (isLocal && location.port !== '3000') return 'ws://127.0.0.1:9120/';
+  const q = typeof window !== 'undefined' ? new URLSearchParams(location.search).get('backend') : '';
+  if (q) return wsAddress('/gd-ws/');
   return proto + '//' + location.host + '/gd-ws/';
 }
 

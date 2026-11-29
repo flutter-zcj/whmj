@@ -163,6 +163,20 @@ node /root/.codebuddy/skills/sites/scripts/publish.js --dir /workspace/whmj/depl
 > 该网关会用自己的登录态 JWT 覆盖 `Authorization` 头（实测把客户端令牌冲掉，导致 `/profile`、`/records` 恒返回 401），
 > 因此客户端把令牌同时拼到 `?token=` 上，服务端 `HTTP.auth` 优先读查询参数，其次才回落到请求头。
 
+### TapTap H5 包
+
+`tools/pack_taptap.py` 生成符合 TapTap 规范的 H5 小游戏包（相对路径 + 可配置后端）：
+
+```bash
+python3 tools/pack_taptap.py --backend https://你的HTTPS网关域名
+# 产物：taptap/whmj-h5.zip（约 13MB，根目录单个 whmj 文件夹）
+```
+
+联机地址通过 `window.__BACKEND_ORIGIN__` 或 `?backend=` 指定，网关需开放 `/whmj-api`、`/whmj-ws/`、`/gd-ws/` 且允许 TapTap 域名跨域。
+
+> 上架说明、隐私政策/防沉迷模板、资质与物料清单见 `docs/taptap/`。
+> **注意**：TapTap 审核规范明确不收录棋牌类游戏，麻将/掼蛋提审大概率被拒；技术包只解决「能跑」和「材料齐」，不改变品类红线。游客试玩模式也需改为 TapTap 登录 + 实名后才进入。
+
 
 ## 6. 验收记录
 

@@ -8,7 +8,9 @@
  *   成功后把原请求重放一遍，玩家无感知；只有重登也失败才回到登录页
  */
 
-const BASE_URL = '/whmj-api'
+import { httpBase } from '../backend.js'
+
+const BASE_URL = httpBase('/whmj-api')
 const TOKEN_KEY = 'zbcx_mj_token'
 const USER_KEY = 'zbcx_mj_user'
 const CRED_KEY = 'zbcx_mj_cred'
